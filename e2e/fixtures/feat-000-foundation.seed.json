@@ -1,0 +1,105 @@
+{
+  "featureId": "FEAT-000",
+  "synthetic": true,
+  "resetPolicy": "Recreate only the disposable hosted-test drill data from these records before each run.",
+  "clock": "2026-01-15T10:30:00Z",
+  "browsers": {
+    "chrome-stable": { "name": "Google Chrome", "channel": "stable" },
+    "edge-stable": { "name": "Microsoft Edge", "channel": "stable" }
+  },
+  "healthResponses": {
+    "healthy": {
+      "status": 200,
+      "body": { "status": "ok" }
+    },
+    "controlled-unavailable": {
+      "status": 503,
+      "headers": { "X-Request-ID": "00000000-0000-4000-8000-000000000001" },
+      "body": {
+        "code": "service_unavailable",
+        "message": "The service is temporarily unavailable.",
+        "requestId": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  "databaseMarkers": {
+    "rollback-baseline": {
+      "label": "Synthetic baseline before candidate release",
+      "committedAt": "2026-01-15T09:00:00Z"
+    },
+    "rollback-candidate-write": {
+      "label": "Synthetic write during candidate release",
+      "committedAt": "2026-01-15T09:05:00Z"
+    },
+    "restore-before-target": {
+      "label": "Synthetic recovery marker before the target",
+      "committedAt": "2026-01-15T10:00:00Z"
+    },
+    "restore-after-target": {
+      "label": "Synthetic recovery marker after the target",
+      "committedAt": "2026-01-15T10:10:00Z"
+    }
+  },
+  "operationalOutcomes": {
+    "same-origin-readiness": {
+      "shellAndHealthShareOrigin": true,
+      "healthResponse": "healthy"
+    },
+    "keyboard-workspace": {
+      "visibleFocus": true,
+      "logicalFocusOrder": true,
+      "canSkipToMainContent": true,
+      "canToggleTheme": true,
+      "canActivateWorkspaceLink": true
+    },
+    "hosted-test-isolation": {
+      "separateFromLive": ["origin", "database", "identity registration", "secrets"],
+      "syntheticDataOnly": true
+    },
+    "compatible-release-rollback": {
+      "unchangedMarkers": ["rollback-baseline", "rollback-candidate-write"],
+      "previousReleaseCanWrite": true,
+      "databaseRestored": false,
+      "schemaDowngraded": false
+    },
+    "isolated-point-in-time-restore": {
+      "restoreTargetAt": "2026-01-15T10:05:00Z",
+      "presentMarkers": ["restore-before-target"],
+      "absentMarkers": ["restore-after-target"],
+      "runningDatabaseReplaced": false,
+      "isolatedHealthResponse": "healthy",
+      "isolatedReadsAndWritesSucceed": true,
+      "evidenceRecordedSeparatelyFromRollback": true,
+      "measurementsToCompareWithApprovedObjectives": ["recovery time", "data loss"]
+    },
+    "readiness-failure-alert": {
+      "failureResponse": "controlled-unavailable",
+      "recoveredResponse": "healthy",
+      "approvedMonitoringNotifiesDesignatedResponder": true,
+      "expectedSafeEvent": {
+        "timestamp": "2026-01-15T10:30:00+00:00",
+        "event": "request_completed",
+        "requestId": "00000000-0000-4000-8000-000000000001",
+        "status": 503,
+        "code": "service_unavailable"
+      },
+      "correlation": "Use the fixed request ID and timestamp for the fixture; in a hosted drill match the observed response header and body to the event in the observed request window.",
+      "logsDoNotContain": ["credentials", "tokens", "cookies", "raw URLs", "request bodies", "private record values"],
+      "alertClearsOnRecovery": true
+    }
+  },
+  "scenarios": {
+    "FAC-001": {
+      "browsers": ["chrome-stable", "edge-stable"],
+      "healthResponses": ["healthy"],
+      "databaseMarkers": [],
+      "operationalOutcomes": ["same-origin-readiness", "keyboard-workspace"]
+    },
+    "FAC-002": {
+      "browsers": [],
+      "healthResponses": ["healthy", "controlled-unavailable"],
+      "databaseMarkers": ["rollback-baseline", "rollback-candidate-write", "restore-before-target", "restore-after-target"],
+      "operationalOutcomes": ["hosted-test-isolation", "compatible-release-rollback", "isolated-point-in-time-restore", "readiness-failure-alert"]
+    }
+  }
+}
