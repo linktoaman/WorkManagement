@@ -1,6 +1,7 @@
 """Exercise the public readiness contract and calendar rules."""
 
 import json
+import logging
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
@@ -113,6 +114,51 @@ async def test_spa_fallback(tmp_path: Path) -> None:
             )
         response = await client.post("/work/quarter")
         check.assertEqual(response.status_code, 404)
+
+
+# Run e8c1b0c64cc147a8afe264d4a00a53d3 / TASK-003 / AC-005:
+# Verify same-origin UI/API delivery and redaction in collected logs.
+@pytest.mark.asyncio
+async def test_delivery_keeps_request_data_private(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture,
+) -> None:
+    shell = '<main id="root">Synthetic UI shell</main>'
+    (tmp_path / "index.html").write_text(shell, encoding="utf-8")
+    application = create_app(
+        Settings(app_environment="local", database_url=None), tmp_path,
+    )
+    marker = "synthetic-private-request-marker"
+    logger = "uvicorn.error.pilot.requests"
+
+    with caplog.at_level(logging.INFO, logger=logger):
+        async with (
+            application.router.lifespan_context(application),
+            AsyncClient(
+                transport=ASGITransport(app=application),
+                base_url="http://test",
+                headers={"Authorization": f"Bearer {marker}"},
+            ) as client,
+        ):
+            ui = await client.get("/", params={"value": marker})
+            api = await client.get("/api/health", params={"value": marker})
+
+    check.assertEqual(ui.status_code, 200)
+    check.assertEqual(ui.text, shell)
+    check.assertEqual(api.status_code, 503)
+    check.assertEqual(api.json()["code"], "service_unavailable")
+    check.assertEqual(api.json()["requestId"], api.headers["X-Request-ID"])
+    check.assertNotIn(marker, api.text)
+    check.assertNotIn(marker, caplog.text)
+    check.assertEqual(
+        [
+            (event["requestId"], event["status"])
+            for event in (
+                json.loads(record.getMessage())
+                for record in caplog.records if record.name == logger
+            )
+        ],
+        [(ui.headers["X-Request-ID"], 200), (api.headers["X-Request-ID"], 503)],
+    )
 
 
 @pytest.mark.asyncio
